@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Relevance Checker</title>
+  <style>
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #0f1117;
+      --surface: #1a1d27;
+      --surface2: #22263a;
+      --border: #2e3250;
+      --accent: #6c63ff;
+      --accent2: #00d2b4;
+      --text: #e8eaf0;
+      --muted: #7b80a0;
+      --true: #22c87a;
+      --false: #ff5e5e;
+      --uncertain: #ffa94d;
+      --real: #22c87a;
+      --fake: #ff5e5e;
+      --radius: 14px;
+      --shadow: 0 4px 32px rgba(0, 0, 0, 0.4);
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 16px 80px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header .badge {
+      display: inline-block;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 20px;
+      margin-bottom: 14px;
+    }
+
+    header h1 {
+      font-size: 2.2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, #fff 30%, var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 10px;
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.95rem;
+      max-width: 480px;
+    }
+
+    .tabs {
+      display: flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 5px;
+      gap: 4px;
+      margin-bottom: 28px;
+      width: 100%;
+      max-width: 640px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px 20px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .tab-btn.active {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: 0 2px 12px rgba(108, 99, 255, 0.4);
+    }
+
+    .panel {
+      display: none;
+      width: 100%;
+      max-width: 640px;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .panel.active {
+      display: flex;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .card label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 10px;
+    }
+
+    textarea {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 0.95rem;
+      padding: 14px;
+      resize: vertical;
+      min-height: 110px;
+      line-height: 1.6;
+      transition: border-color 0.2s;
+      font-family: inherit;
+    }
+
+    textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .char-count {
+      text-align: right;
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+
+    /* Image drop zone */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 40px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.drag-over {
+      border-color: var(--accent2);
+      background: rgba(0, 210, 180, 0.04);
+    }
+
+    .drop-zone input[type=file] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+
+    .drop-zone .icon {
+      font-size: 2.5rem;
+      margin-bottom: 12px;
+    }
+
+    .drop-zone p {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .drop-zone .hint {
+      font-size: 0.78rem;
+      margin-top: 6px;
+    }
+
+    #img-preview {
+      display: none;
+      width: 100%;
+      max-height: 280px;
+      object-fit: contain;
+      border-radius: 10px;
+      margin-top: 16px;
+      border: 1px solid var(--border);
+    }
+
+    .submit-btn {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      border: none;
+      border-radius: 10px;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .submit-btn:hover {
+      opacity: 0.9;
+      transform: translateY(-1px);
+    }
+
+    .submit-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 18px;
+      height: 18px;
+      border: 2px solid rgba(255, 255, 255, 0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    /* Result card */
+    .result-card {
+      display: none;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      animation: fadeUp 0.3s ease;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .verdict-row {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .verdict-badge {
+      font-size: 1rem;
+      font-weight: 700;
+      padding: 8px 20px;
+      border-radius: 30px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+
+    .verdict-badge.TRUE {
+      background: rgba(34, 200, 122, 0.15);
+      color: var(--true);
+      border: 1px solid var(--true);
+    }
+
+    .verdict-badge.FALSE {
+      background: rgba(255, 94, 94, 0.15);
+      color: var(--false);
+      border: 1px solid var(--false);
+    }
+
+    .verdict-badge.UNCERTAIN {
+      background: rgba(255, 169, 77, 0.15);
+      color: var(--uncertain);
+      border: 1px solid var(--uncertain);
+    }
+
+    .verdict-badge.REAL {
+      background: rgba(34, 200, 122, 0.15);
+      color: var(--real);
+      border: 1px solid var(--real);
+    }
+
+    .verdict-badge.FAKE {
+      background: rgba(255, 94, 94, 0.15);
+      color: var(--fake);
+      border: 1px solid var(--fake);
+    }
+
+    .confidence-text {
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .confidence-text strong {
+      color: var(--text);
+    }
+
+    /* Score bars */
+    .scores {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .score-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .score-label {
+      width: 90px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      flex-shrink: 0;
+    }
+
+    .bar-track {
+      flex: 1;
+      height: 8px;
+      background: var(--surface);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+      width: 0%;
+    }
+
+    .bar-fill.TRUE,
+    .bar-fill.REAL {
+      background: var(--true);
+    }
+
+    .bar-fill.FALSE,
+    .bar-fill.FAKE {
+      background: var(--false);
+    }
+
+    .bar-fill.UNCERTAIN {
+      background: var(--uncertain);
+    }
+
+    .score-pct {
+      width: 42px;
+      text-align: right;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    /* Wiki context */
+    .wiki-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent2);
+      border-radius: 8px;
+      padding: 14px;
+      margin-top: 4px;
+    }
+
+    .wiki-box .wiki-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--accent2);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-bottom: 6px;
+    }
+
+    .wiki-box p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .wiki-box a {
+      display: inline-block;
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--accent2);
+      text-decoration: none;
+    }
+
+    .wiki-box a:hover {
+      text-decoration: underline;
+    }
+
+    .error-msg {
+      background: rgba(255, 94, 94, 0.1);
+      border: 1px solid var(--false);
+      border-radius: 8px;
+      padding: 12px 16px;
+      color: var(--false);
+      font-size: 0.88rem;
+      display: none;
+    }
+
+    /* Examples */
+    .examples {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .ex-chip {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 13px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .ex-chip:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <div class="badge">AI-Powered · Zero-shot · No training data</div>
+    <h1>Relevance Checker</h1>
+    <p>Check whether a text statement is <strong>true or false</strong>, or whether an image is <strong>real or
+        AI-generated</strong>.</p>
+  </header>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('text')">
+      <span>📝</span> Text Statement
+    </button>
+    <button class="tab-btn" onclick="switchTab('image')">
+      <span>🖼️</span> Image
+    </button>
+    <button class="tab-btn" onclick="switchTab('training')">
+      <span>🧠</span> Training
+    </button>
+  </div>
+
+  <!-- TEXT PANEL -->
+  <div class="panel active" id="panel-text">
+    <div class="card">
+      <label>Enter a statement to fact-check</label>
+      <textarea id="text-input" maxlength="1000" placeholder="e.g. The Great Wall of China is visible from space."
+        oninput="updateCount()"></textarea>
+      <div class="char-count"><span id="char-count">0</span> / 1000</div>
+
+      <div style="margin-top: 12px;">
+        <p style="font-size: 0.8rem; color: var(--muted); margin-bottom: 8px;">Try an example:</p>
+        <div class="examples">
+          <span class="ex-chip" onclick="setExample('The Eiffel Tower is located in Paris, France.')">Eiffel Tower
+            location</span>
+          <span class="ex-chip" onclick="setExample('Humans only use 10% of their brain.')">10% brain myth</span>
+          <span class="ex-chip" onclick="setExample('Water boils at 100 degrees Celsius at sea level.')">Water boiling
+            point</span>
+          <span class="ex-chip" onclick="setExample('Albert Einstein failed mathematics in school.')">Einstein
+            myth</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="error-msg" id="text-error"></div>
+
+    <button class="submit-btn" id="text-btn" onclick="checkText()">
+      <div class="spinner" id="text-spinner"></div>
+      <span id="text-btn-label">Check Statement</span>
+    </button>
+
+    <div class="result-card" id="text-result">
+      <div class="verdict-row">
+        <div class="verdict-badge" id="text-verdict-badge"></div>
+        <div class="confidence-text">Confidence: <strong id="text-confidence"></strong></div>
+      </div>
+      <div class="scores" id="text-scores"></div>
+      <div id="text-wiki"></div>
+    </div>
+  </div>
+
+  <!-- IMAGE PANEL -->
+  <div class="panel" id="panel-image">
+    <div class="card">
+      <label>Upload an image to analyse</label>
+      <div class="drop-zone" id="drop-zone" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)"
+        ondrop="handleDrop(event)">
+        <input type="file" id="img-input" accept="image/*" onchange="handleFileSelect(event)" />
+        <div class="icon">🖼️</div>
+        <p>Drag & drop or click to upload</p>
+        <p class="hint">PNG, JPG, WEBP — max 10 MB</p>
+      </div>
+      <img id="img-preview" alt="Preview" />
+    </div>
+
+    <div class="error-msg" id="img-error"></div>
+
+    <button class="submit-btn" id="img-btn" onclick="checkImage()" disabled>
+      <div class="spinner" id="img-spinner"></div>
+      <span id="img-btn-label">Analyse Image</span>
+    </button>
+
+    <div class="result-card" id="img-result">
+      <div class="verdict-row">
+        <div class="verdict-badge" id="img-verdict-badge"></div>
+        <div class="confidence-text">Confidence: <strong id="img-confidence"></strong></div>
+      </div>
+      <div class="scores" id="img-scores"></div>
+      <p style="font-size:0.82rem;color:var(--muted);margin-top:8px;">
+        Detection model: <code style="color:var(--accent2)">umm-maybe/AI-image-detector</code>
+      </p>
+    </div>
+  </div>
+
+  <!-- TRAINING PANEL -->
+  <div class="panel" id="panel-training">
+
+    <!-- Status Banner -->
+    <div class="card" id="train-status-card" style="display:none;">
+      <label>Training Status</label>
+      <div id="train-status-content"></div>
+    </div>
+
+    <!-- Model Info -->
+    <div class="card">
+      <label>Active Models</label>
+      <div id="model-info" style="display:flex;gap:12px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:200px;background:var(--surface2);border-radius:10px;padding:14px;">
+          <div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;">Text Model</div>
+          <div id="text-model-badge" style="font-weight:600;font-size:0.9rem;">Loading…</div>
+        </div>
+        <div style="flex:1;min-width:200px;background:var(--surface2);border-radius:10px;padding:14px;">
+          <div style="font-size:0.82rem;color:var(--muted);margin-bottom:6px;">Image Model</div>
+          <div id="image-model-badge" style="font-weight:600;font-size:0.9rem;">Loading…</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Text Training Data -->
+    <div class="card">
+      <label>📝 Text Training Data <span id="text-data-count" style="color:var(--accent2);"></span></label>
+
+      <div style="display:flex;gap:8px;margin-bottom:12px;">
+        <input id="train-statement" type="text" placeholder="Enter a statement…"
+          style="flex:1;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:10px;font-size:0.9rem;">
+        <select id="train-label"
+          style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:10px;font-size:0.9rem;">
+          <option value="TRUE">TRUE</option>
+          <option value="FALSE">FALSE</option>
+          <option value="UNCERTAIN">UNCERTAIN</option>
+        </select>
+        <button onclick="addTextSample()" class="submit-btn"
+          style="width:auto;padding:10px 16px;font-size:0.85rem;">Add</button>
+      </div>
+
+      <div style="display:flex;gap:8px;align-items:center;">
+        <label class="submit-btn"
+          style="width:auto;padding:10px 16px;font-size:0.85rem;cursor:pointer;background:linear-gradient(135deg,var(--accent2),#0ea5e9);">
+          📄 Upload CSV
+          <input type="file" accept=".csv" onchange="uploadTextCSV(event)" style="display:none;">
+        </label>
+        <span style="font-size:0.78rem;color:var(--muted);">CSV format: statement, label</span>
+        <button onclick="clearTextData()"
+          style="margin-left:auto;background:rgba(255,94,94,0.15);border:1px solid var(--false);color:var(--false);border-radius:8px;padding:8px 14px;font-size:0.8rem;cursor:pointer;">Clear
+          All</button>
+      </div>
+
+      <div id="text-samples-list" style="margin-top:12px;max-height:200px;overflow-y:auto;"></div>
+    </div>
+
+    <!-- Image Training Data -->
+    <div class="card">
+      <label>🖼️ Image Training Data <span id="image-data-count" style="color:var(--accent2);"></span></label>
+
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;">
+        <select id="img-train-label"
+          style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:10px;font-size:0.9rem;">
+          <option value="real">REAL</option>
+          <option value="fake">FAKE</option>
+        </select>
+        <label class="submit-btn" style="width:auto;padding:10px 16px;font-size:0.85rem;cursor:pointer;flex:1;">
+          📁 Upload Images
+          <input type="file" accept="image/*" multiple onchange="uploadTrainingImages(event)" style="display:none;">
+        </label>
+        <button onclick="clearImageData()"
+          style="background:rgba(255,94,94,0.15);border:1px solid var(--false);color:var(--false);border-radius:8px;padding:8px 14px;font-size:0.8rem;cursor:pointer;">Clear
+          All</button>
+      </div>
+    </div>
+
+    <!-- Fine-tune Controls -->
+    <div class="card">
+      <label>🚀 Fine-tune Models</label>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;">
+        <button id="ft-text-btn" onclick="startFineTune('text')" class="submit-btn" style="flex:1;min-width:200px;">
+          <div class="spinner" id="ft-text-spinner"></div>
+          <span id="ft-text-label">Fine-tune Text Model</span>
+        </button>
+        <button id="ft-image-btn" onclick="startFineTune('image')" class="submit-btn"
+          style="flex:1;min-width:200px;background:linear-gradient(135deg,var(--accent2),#0ea5e9);">
+          <div class="spinner" id="ft-image-spinner"></div>
+          <span id="ft-image-label">Fine-tune Image Model</span>
+        </button>
+      </div>
+      <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap;">
+        <button onclick="revertModel('text')"
+          style="flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:10px;font-size:0.85rem;cursor:pointer;">↩
+          Revert Text to Pretrained</button>
+        <button onclick="revertModel('image')"
+          style="flex:1;background:var(--surface2);border:1px solid var(--border);color:var(--muted);border-radius:8px;padding:10px;font-size:0.85rem;cursor:pointer;">↩
+          Revert Image to Pretrained</button>
+      </div>
+
+      <!-- Progress bar -->
+      <div id="train-progress" style="display:none;margin-top:16px;">
+        <div style="display:flex;justify-content:space-between;font-size:0.82rem;color:var(--muted);margin-bottom:6px;">
+          <span id="progress-label">Training…</span>
+          <span id="progress-pct">0%</span>
+        </div>
+        <div
+          style="height:8px;background:var(--surface);border-radius:4px;overflow:hidden;border:1px solid var(--border);">
+          <div id="progress-fill"
+            style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px;transition:width 0.5s;">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="error-msg" id="train-error"></div>
+  </div>
+
+  <script>
+    const API = '';  // Same origin — Flask serves both
+
+    // ── Tab switching ─────────────────────────────────────────────────────────────
+    const TAB_NAMES = ['text', 'image', 'training'];
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach((b, i) =>
+        b.classList.toggle('active', TAB_NAMES[i] === tab));
+      TAB_NAMES.forEach(t =>
+        document.getElementById('panel-' + t).classList.toggle('active', t === tab));
+      if (tab === 'training') refreshTrainingStatus();
+    }
+
+    // ── Text helpers ──────────────────────────────────────────────────────────────
+    function updateCount() {
+      const v = document.getElementById('text-input').value;
+      document.getElementById('char-count').textContent = v.length;
+    }
+
+    function setExample(text) {
+      document.getElementById('text-input').value = text;
+      updateCount();
+      hideError('text-error');
+      document.getElementById('text-result').style.display = 'none';
+    }
+
+    // ── Image helpers ─────────────────────────────────────────────────────────────
+    let selectedFile = null;
+
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (file) loadFile(file);
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      document.getElementById('drop-zone').classList.add('drag-over');
+    }
+
+    function handleDragLeave() {
+      document.getElementById('drop-zone').classList.remove('drag-over');
+    }
+
+    function handleDrop(e) {
+      e.preventDefault();
+      document.getElementById('drop-zone').classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      if (file) loadFile(file);
+    }
+
+    function loadFile(file) {
+      if (file.size > 10 * 1024 * 1024) {
+        showError('img-error', 'File too large. Max 10 MB.');
+        return;
+      }
+      selectedFile = file;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const preview = document.getElementById('img-preview');
+        preview.src = e.target.result;
+        preview.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+      document.getElementById('img-btn').disabled = false;
+      document.getElementById('img-result').style.display = 'none';
+      hideError('img-error');
+    }
+
+    // ── Error helpers ─────────────────────────────────────────────────────────────
+    function showError(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = '⚠️ ' + msg;
+      el.style.display = 'block';
+    }
+
+    function hideError(id) {
+      document.getElementById(id).style.display = 'none';
+    }
+
+    // ── Check text ────────────────────────────────────────────────────────────────
+    async function checkText() {
+      const statement = document.getElementById('text-input').value.trim();
+      if (!statement) { showError('text-error', 'Please enter a statement.'); return; }
+      hideError('text-error');
+
+      setLoading('text', true);
+      document.getElementById('text-result').style.display = 'none';
+
+      try {
+        const res = await fetch(API + '/api/check-text', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ statement })
+        });
+        const data = await res.json();
+
+        if (data.error) { showError('text-error', data.error); return; }
+
+        renderTextResult(data);
+      } catch (e) {
+        showError('text-error', 'Could not reach the server. Make sure the Flask app is running.');
+      } finally {
+        setLoading('text', false);
+      }
+    }
+
+    function renderTextResult(data) {
+      const badge = document.getElementById('text-verdict-badge');
+      badge.textContent = data.verdict;
+      badge.className = 'verdict-badge ' + data.verdict;
+      document.getElementById('text-confidence').textContent = data.confidence + '%';
+
+      // Score bars
+      const container = document.getElementById('text-scores');
+      container.innerHTML = '';
+      for (const [label, score] of Object.entries(data.scores)) {
+        container.innerHTML += scoreBarHTML(label, score);
+      }
+      setTimeout(() => {
+        container.querySelectorAll('.bar-fill').forEach(b => b.style.width = b.dataset.pct + '%');
+      }, 50);
+
+      // Wikipedia context
+      const wikiEl = document.getElementById('text-wiki');
+      if (data.wiki_context) {
+        wikiEl.innerHTML = `
+      <div class="wiki-box">
+        <div class="wiki-title">📖 Wikipedia context: ${escHtml(data.wiki_context.title)}</div>
+        <p>${escHtml(data.wiki_context.extract)}</p>
+        ${data.wiki_context.url ? `<a href="${data.wiki_context.url}" target="_blank">Read more on Wikipedia ↗</a>` : ''}
+      </div>`;
+      } else {
+        wikiEl.innerHTML = '';
+      }
+
+      document.getElementById('text-result').style.display = 'block';
+    }
+
+    // ── Check image ───────────────────────────────────────────────────────────────
+    async function checkImage() {
+      if (!selectedFile) { showError('img-error', 'Please select an image first.'); return; }
+      hideError('img-error');
+
+      setLoading('image', true);
+      document.getElementById('img-result').style.display = 'none';
+
+      try {
+        const formData = new FormData();
+        formData.append('image', selectedFile);
+
+        const res = await fetch(API + '/api/check-image', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+
+        if (data.error) { showError('img-error', data.error); return; }
+
+        renderImageResult(data);
+      } catch (e) {
+        showError('img-error', 'Could not reach the server. Make sure the Flask app is running.');
+      } finally {
+        setLoading('image', false);
+      }
+    }
+
+    function renderImageResult(data) {
+      const badge = document.getElementById('img-verdict-badge');
+      badge.textContent = data.verdict;
+      badge.className = 'verdict-badge ' + data.verdict;
+      document.getElementById('img-confidence').textContent = data.confidence + '%';
+
+      const container = document.getElementById('img-scores');
+      container.innerHTML = '';
+      for (const [label, score] of Object.entries(data.scores)) {
+        container.innerHTML += scoreBarHTML(label, score);
+      }
+      setTimeout(() => {
+        container.querySelectorAll('.bar-fill').forEach(b => b.style.width = b.dataset.pct + '%');
+      }, 50);
+
+      document.getElementById('img-result').style.display = 'block';
+    }
+
+    // ── Shared helpers ─────────────────────────────────────────────────────────────
+    function scoreBarHTML(label, score) {
+      return `
+    <div class="score-row">
+      <div class="score-label">${escHtml(label)}</div>
+      <div class="bar-track">
+        <div class="bar-fill ${escHtml(label)}" data-pct="${score}" style="width:0%"></div>
+      </div>
+      <div class="score-pct">${score}%</div>
+    </div>`;
+    }
+
+    function setLoading(which, loading) {
+      if (which === 'text') {
+        document.getElementById('text-btn').disabled = loading;
+        document.getElementById('text-spinner').style.display = loading ? 'block' : 'none';
+        document.getElementById('text-btn-label').textContent = loading ? 'Checking…' : 'Check Statement';
+      } else {
+        document.getElementById('img-btn').disabled = loading;
+        document.getElementById('img-spinner').style.display = loading ? 'block' : 'none';
+        document.getElementById('img-btn-label').textContent = loading ? 'Analysing…' : 'Analyse Image';
+      }
+    }
+
+    function escHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════════════
+    //  TRAINING PANEL FUNCTIONS
+    // ═══════════════════════════════════════════════════════════════════════════════
+
+    let _statusPoll = null;
+
+    async function refreshTrainingStatus() {
+      try {
+        const res = await fetch(API + '/api/training/status');
+        const data = await res.json();
+        // Update model badges
+        document.getElementById('text-model-badge').innerHTML = data.text_fine_tuned
+          ? '<span style="color:var(--accent2)">✓ Fine-tuned</span>' : '<span style="color:var(--muted)">Pretrained</span>';
+        document.getElementById('image-model-badge').innerHTML = data.image_fine_tuned
+          ? '<span style="color:var(--accent2)">✓ Fine-tuned</span>' : '<span style="color:var(--muted)">Pretrained</span>';
+        // Data counts
+        document.getElementById('text-data-count').textContent = `(${data.text_data_count || 0} samples)`;
+        const ic = data.image_data_count || { real: 0, fake: 0, total: 0 };
+        document.getElementById('image-data-count').textContent = `(${ic.real} real, ${ic.fake} fake)`;
+        // Check active training
+        const textStatus = (data.text || {}).status;
+        const imgStatus = (data.image || {}).status;
+        const isTraining = textStatus === 'training' || textStatus === 'loading_model' || textStatus === 'preparing_data'
+          || imgStatus === 'training' || imgStatus === 'loading_model' || imgStatus === 'preparing_data';
+        if (isTraining) {
+          const active = textStatus === 'training' || textStatus === 'loading_model' || textStatus === 'preparing_data' ? data.text : data.image;
+          const which = textStatus === 'training' || textStatus === 'loading_model' || textStatus === 'preparing_data' ? 'Text' : 'Image';
+          document.getElementById('train-progress').style.display = 'block';
+          document.getElementById('progress-label').textContent = `${which}: ${active.status}`;
+          document.getElementById('progress-pct').textContent = (active.progress || 0) + '%';
+          document.getElementById('progress-fill').style.width = (active.progress || 0) + '%';
+          if (!_statusPoll) _statusPoll = setInterval(refreshTrainingStatus, 3000);
+        } else {
+          document.getElementById('train-progress').style.display = 'none';
+          if (_statusPoll) { clearInterval(_statusPoll); _statusPoll = null; }
+        }
+        // Show completion/failure
+        if (textStatus === 'completed' || imgStatus === 'completed' || textStatus === 'failed' || imgStatus === 'failed') {
+          const card = document.getElementById('train-status-card');
+          card.style.display = 'block';
+          const which = textStatus === 'completed' || textStatus === 'failed' ? 'Text' : 'Image';
+          const st = textStatus === 'completed' || textStatus === 'failed' ? textStatus : imgStatus;
+          const color = st === 'completed' ? 'var(--true)' : 'var(--false)';
+          document.getElementById('train-status-content').innerHTML =
+            `<div style="color:${color};font-weight:600;">${which} model: ${st.toUpperCase()}</div>`;
+        }
+        loadTextSamples();
+      } catch (e) { console.error('Status fetch failed', e); }
+    }
+
+    async function addTextSample() {
+      const stmt = document.getElementById('train-statement').value.trim();
+      const label = document.getElementById('train-label').value;
+      if (!stmt) return;
+      try {
+        const res = await fetch(API + '/api/training/text/add', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ statement: stmt, label })
+        });
+        const data = await res.json();
+        if (data.error) { showError('train-error', data.error); return; }
+        document.getElementById('train-statement').value = '';
+        refreshTrainingStatus();
+      } catch (e) { showError('train-error', 'Failed to add sample.'); }
+    }
+
+    async function uploadTextCSV(e) {
+      const file = e.target.files[0]; if (!file) return;
+      const fd = new FormData(); fd.append('file', file);
+      try {
+        const res = await fetch(API + '/api/training/text/upload-csv', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.error) { showError('train-error', data.error); return; }
+        alert(`Added ${data.count} samples from CSV.`);
+        refreshTrainingStatus();
+      } catch (e) { showError('train-error', 'CSV upload failed.'); }
+      e.target.value = '';
+    }
+
+    async function clearTextData() {
+      if (!confirm('Delete all text training data?')) return;
+      await fetch(API + '/api/training/text/clear', { method: 'POST' });
+      refreshTrainingStatus();
+    }
+
+    async function uploadTrainingImages(e) {
+      const files = e.target.files; if (!files.length) return;
+      const label = document.getElementById('img-train-label').value;
+      const fd = new FormData();
+      fd.append('label', label);
+      for (const f of files) fd.append('images', f);
+      try {
+        const res = await fetch(API + '/api/training/image/upload', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (data.error) { showError('train-error', data.error); return; }
+        alert(`Uploaded ${data.saved_count} images as ${label.toUpperCase()}.`);
+        refreshTrainingStatus();
+      } catch (e) { showError('train-error', 'Image upload failed.'); }
+      e.target.value = '';
+    }
+
+    async function clearImageData() {
+      if (!confirm('Delete all image training data?')) return;
+      await fetch(API + '/api/training/image/clear', { method: 'POST' });
+      refreshTrainingStatus();
+    }
+
+    async function startFineTune(type) {
+      hideError('train-error');
+      const btn = document.getElementById('ft-' + type + '-btn');
+      const spinner = document.getElementById('ft-' + type + '-spinner');
+      const label = document.getElementById('ft-' + type + '-label');
+      btn.disabled = true; spinner.style.display = 'block';
+      label.textContent = 'Starting…';
+      try {
+        const res = await fetch(API + '/api/training/fine-tune/' + type, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}'
+        });
+        const data = await res.json();
+        if (data.error) { showError('train-error', data.error); btn.disabled = false; spinner.style.display = 'none'; label.textContent = 'Fine-tune ' + type + ' Model'; return; }
+        label.textContent = 'Training in progress…';
+        if (!_statusPoll) _statusPoll = setInterval(refreshTrainingStatus, 3000);
+      } catch (e) { showError('train-error', 'Failed to start training.'); btn.disabled = false; spinner.style.display = 'none'; label.textContent = 'Fine-tune ' + type + ' Model'; }
+    }
+
+    async function revertModel(type) {
+      if (!confirm(`Revert ${type} model to pretrained? The fine-tuned model will be deleted.`)) return;
+      try {
+        const res = await fetch(API + '/api/training/revert/' + type, { method: 'POST' });
+        const data = await res.json();
+        if (data.error) { showError('train-error', data.error); return; }
+        alert(`${type} model reverted to pretrained.`);
+        refreshTrainingStatus();
+      } catch (e) { showError('train-error', 'Revert failed.'); }
+    }
+
+    async function loadTextSamples() {
+      try {
+        const res = await fetch(API + '/api/training/text/samples?limit=20');
+        const data = await res.json();
+        const el = document.getElementById('text-samples-list');
+        if (!data.samples || data.samples.length === 0) { el.innerHTML = '<p style="color:var(--muted);font-size:0.82rem;">No training samples yet.</p>'; return; }
+        el.innerHTML = data.samples.map(s =>
+          `<div style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--border);font-size:0.85rem;">
+        <span class="verdict-badge ${escHtml(s.label)}" style="font-size:0.7rem;padding:3px 10px;">${escHtml(s.label)}</span>
+        <span style="color:var(--text);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(s.statement)}</span>
+      </div>`
+        ).join('');
+      } catch (e) { }
+    }
+  </script>
+</body>
+
+</html>

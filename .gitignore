@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+.env
+
+# Fine-tuned models (large binary files)
+fine_tuned_models/
+
+# Training data (user-uploaded)
+training_data/
+
+# Training status
+training_status.json
+
+# OS
+.DS_Store
+Thumbs.db
